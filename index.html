@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Portfolio Tracker · CodeAlpha Python Internship Task 2</title>
+<meta name="description" content="Live interactive Stock Portfolio Tracker for CodeAlpha Python Task 2: add holdings at fixed demo prices, see the total update instantly, export CSV and explore the source code.">
+<meta name="theme-color" content="#06100c">
+<style>
+  :root {
+    --bg: #06100c;
+    --panel: rgba(13, 27, 22, 0.86);
+    --panel-2: #08130f;
+    --line: #1e3529;
+    --line-2: #2b4d3e;
+    --text: #eaf5ef;
+    --muted: #93ad9f;
+    --accent: #5eead4;
+    --accent-2: #f5c451;
+    --ok: #34d399;
+    --danger: #fb7185;
+    --info: #fcd34d;
+    --radius: 20px;
+    --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+    --mono: "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: var(--font);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 520px at 8% -10%, rgba(52, 211, 153, 0.17), transparent 60%),
+      radial-gradient(820px 500px at 96% 0%, rgba(245, 196, 81, 0.12), transparent 56%),
+      radial-gradient(900px 600px at 50% 112%, rgba(94, 234, 212, 0.08), transparent 60%),
+      var(--bg);
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { width: min(1140px, 100% - 40px); margin-inline: auto; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 22px 0;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: var(--text);
+    flex: none;
+    white-space: nowrap;
+  }
+  .brand:hover { text-decoration: none; }
+  .brand-gem {
+    width: 13px; height: 13px;
+    transform: rotate(45deg);
+    border-radius: 3px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 0 16px rgba(94, 234, 212, 0.75);
+  }
+  .brand small { color: var(--muted); font-weight: 500; }
+  .navlinks { display: flex; gap: 6px; flex-wrap: wrap; }
+  .navlinks a {
+    color: var(--muted);
+    font-size: 0.92rem;
+    padding: 7px 13px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    transition: color .2s, border-color .2s, background .2s;
+  }
+  .navlinks a:hover {
+    color: var(--text);
+    text-decoration: none;
+    border-color: var(--line);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 26px 0 34px; }
+  .eyebrow {
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin: 0 0 10px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(2.5rem, 6.6vw, 4.3rem);
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+  }
+  h1 span {
+    background: linear-gradient(100deg, var(--accent) 5%, #a7f3d0 45%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-style: italic;
+  }
+  .lede {
+    color: var(--muted);
+    max-width: 690px;
+    font-size: 1.08rem;
+    margin: 16px 0 22px;
+  }
+  .hero-meta { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+  .live-badge, .note-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .live-badge {
+    border: 1px solid rgba(94, 234, 212, 0.38);
+    background: rgba(94, 234, 212, 0.08);
+    color: #b9f7ec;
+  }
+  .note-pill {
+    border: 1px solid rgba(245, 196, 81, 0.35);
+    background: rgba(245, 196, 81, 0.07);
+    color: #fde7ae;
+    font-weight: 500;
+  }
+  .pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0.65); }
+    70% { box-shadow: 0 0 0 10px rgba(94, 234, 212, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0); }
+  }
+
+  /* ---------- sections ---------- */
+  section { padding: 26px 0 10px; }
+  .sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 18px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: clamp(1.45rem, 3vw, 1.95rem);
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+  .sec-head .num {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--accent-2);
+    letter-spacing: 0.14em;
+    margin-bottom: 6px;
+  }
+  .sec-head p { margin: 0; color: var(--muted); font-size: 0.93rem; max-width: 520px; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px rgba(1, 8, 5, 0.5);
+    backdrop-filter: blur(8px);
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* ---------- tracker layout ---------- */
+  .app {
+    display: grid;
+    grid-template-columns: 372px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .app > * { min-width: 0; }
+
+  /* form card */
+  .form-card { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  .card-title { margin: 0; font-size: 1.08rem; font-weight: 700; letter-spacing: 0.01em; }
+  .card-sub { margin: 3px 0 0; color: var(--muted); font-size: 0.87rem; }
+
+  .market {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .pick {
+    appearance: none;
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid #1c3328;
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, transform .15s;
+  }
+  .pick:hover { border-color: var(--line-2); background: rgba(255, 255, 255, 0.045); transform: translateX(2px); }
+  .pick[aria-checked="true"] {
+    border-color: rgba(94, 234, 212, 0.65);
+    background: rgba(94, 234, 212, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.25);
+  }
+  .pick:focus-visible, .tab:focus-visible, .btn:focus-visible, .step:focus-visible,
+  .row-del:focus-visible, .copy:focus-visible, .link-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tick {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 0.76rem;
+    letter-spacing: 0.03em;
+    padding: 4px 8px;
+    border-radius: 8px;
+    min-width: 54px;
+    text-align: center;
+  }
+  .pick-name { color: var(--muted); font-size: 0.87rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick-price { font-family: var(--mono); font-size: 0.86rem; color: var(--text); font-variant-numeric: tabular-nums; }
+  .radio {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 1.5px solid #3a5a4b;
+    display: grid; place-items: center;
+    transition: border-color .2s;
+  }
+  .radio::after {
+    content: "";
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    transform: scale(0);
+    transition: transform .18s ease;
+  }
+  .pick[aria-checked="true"] .radio { border-color: var(--accent); }
+  .pick[aria-checked="true"] .radio::after { transform: scale(1); }
+
+  .field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 7px; }
+  .qty-row { display: flex; gap: 10px; align-items: stretch; }
+  .qty {
+    display: flex;
+    align-items: stretch;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .qty:focus-within { border-color: rgba(94, 234, 212, 0.7); box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.12); }
+  .step {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    width: 40px;
+    flex: none;
+    cursor: pointer;
+    transition: color .2s, background .2s;
+  }
+  .step:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+  .qty input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    color: var(--text);
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 11px 6px;
+    outline: none;
+  }
+  .btn {
+    appearance: none;
+    border: 0;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.92rem;
+    cursor: pointer;
+    white-space: nowrap;
+    color: #052019;
+    background: linear-gradient(135deg, var(--accent), #34d399);
+    box-shadow: 0 10px 26px rgba(52, 211, 153, 0.24);
+    transition: transform .15s, box-shadow .15s, filter .15s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 14px 30px rgba(52, 211, 153, 0.3); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  .btn.gold {
+    color: #2a1c00;
+    background: linear-gradient(135deg, #f7d06b, var(--accent-2));
+    box-shadow: 0 10px 26px rgba(245, 196, 81, 0.2);
+  }
+  .btn.gold:hover:not(:disabled) { box-shadow: 0 14px 30px rgba(245, 196, 81, 0.28); }
+  .btn.ghost {
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--line-2);
+    box-shadow: none;
+  }
+  .btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); box-shadow: none; }
+  .btn.sm { padding: 9px 14px; font-size: 0.84rem; border-radius: 10px; }
+
+  .form-msg {
+    min-height: 22px;
+    margin: -2px 0 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .form-msg.ok { color: #6ee7b7; }
+  .form-msg.err { color: #fda4af; }
+  .form-msg.info { color: #fde68a; }
+  .form-msg.shake { animation: shake 0.32s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .divider { height: 1px; background: var(--line); margin: 2px 0; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .quick .btn { flex: 1 1 auto; }
+  .fineprint { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+
+  /* ---------- portfolio card ---------- */
+  .summary-card { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: #cdeee2;
+    border: 1px solid var(--line-2);
+    background: rgba(255, 255, 255, 0.035);
+    padding: 5px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); }
+
+  .summary-top {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+  }
+  .donut-wrap { position: relative; width: 142px; height: 142px; flex: none; }
+  .donut-wrap svg { width: 100%; height: 100%; display: block; }
+  .donut-track { fill: none; stroke: #15271f; stroke-width: 14; }
+  .donut-seg {
+    fill: none;
+    stroke-width: 14;
+    stroke-linecap: butt;
+    transition: stroke-dashoffset .45s ease, stroke-dasharray .45s ease, opacity .3s;
+  }
+  .donut-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .donut-center b { font-family: var(--serif); font-size: 1.7rem; line-height: 1; color: var(--text); }
+  .donut-center span { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-top: 4px; }
+
+  .total-block { flex: 1 1 200px; min-width: 0; }
+  .total-label { margin: 0; color: var(--muted); font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+  .total-value {
+    margin: 4px 0 2px;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(2rem, 4.6vw, 2.9rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .total-value .cur { color: var(--accent-2); font-size: 0.62em; vertical-align: 0.14em; margin-right: 2px; }
+  .total-meta { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+  table { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 0.9rem; }
+  thead th {
+    text-align: right;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.02);
+    white-space: nowrap;
+  }
+  thead th:first-child, tbody td:first-child, tfoot td:first-child { text-align: left; }
+  tbody td { padding: 12px; text-align: right; border-bottom: 1px solid rgba(30, 53, 41, 0.75); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tbody tr { transition: background .2s; }
+  tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+  tbody tr:last-child td { border-bottom: 0; }
+  .sym { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-weight: 700; letter-spacing: 0.02em; }
+  .sym i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .qty-cell { font-weight: 700; }
+  .val-cell { color: #d7f8ec; font-weight: 600; }
+  .weight { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .wbar { width: 44px; height: 5px; border-radius: 99px; background: #15271f; overflow: hidden; flex: none; }
+  .wbar b { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+  .weight span { min-width: 44px; color: var(--muted); font-size: 0.84rem; }
+  .row-del {
+    appearance: none;
+    width: 28px; height: 28px;
+    display: inline-grid; place-items: center;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: color .2s, background .2s, border-color .2s;
+  }
+  .row-del:hover { color: #fecdd3; background: rgba(251, 113, 133, 0.12); border-color: rgba(251, 113, 133, 0.35); }
+  tfoot td {
+    padding: 13px 12px;
+    text-align: right;
+    border-top: 1px solid var(--line-2);
+    background: rgba(94, 234, 212, 0.045);
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  tfoot td:first-child { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  tfoot .val-cell { color: #fff3cf; }
+
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    padding: 38px 18px;
+    border: 1px dashed var(--line-2);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.015);
+  }
+  .empty-icon {
+    width: 42px; height: 42px; border-radius: 13px;
+    display: grid; place-items: center;
+    background: rgba(94, 234, 212, 0.09);
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    color: var(--accent);
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    margin-bottom: 4px;
+  }
+  .empty b { font-size: 1rem; }
+  .empty span { color: var(--muted); font-size: 0.88rem; max-width: 330px; }
+  .empty[hidden], .table-scroll[hidden] { display: none; }
+
+  .summary-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+  .summary-foot .fineprint { flex: 1 1 220px; }
+
+  /* ---------- explorer ---------- */
+  .explorer { padding: 8px; }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 6px 6px 12px;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+  .tab {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 0.81rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color .2s, background .2s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+  .tab[aria-selected="true"] {
+    color: #052019;
+    background: linear-gradient(135deg, var(--accent), #86efac);
+  }
+  .code-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 12px 4px 16px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-family: var(--mono);
+  }
+  .copy {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line-2);
+    color: var(--muted);
+    font: inherit;
+    font-family: var(--font);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color .2s, border-color .2s, background .2s;
+  }
+  .copy:hover { color: var(--text); border-color: #3d6a55; background: rgba(255, 255, 255, 0.08); }
+  .code-panel { margin: 0; }
+  .code-panel[hidden] { display: none; }
+  pre {
+    margin: 0;
+    padding: 14px 18px 20px;
+    background: var(--panel-2);
+    border-radius: 0 0 15px 15px;
+    border-top: 1px solid #12241b;
+    overflow: auto;
+    max-height: 470px;
+    max-width: 100%;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: #d3e9de;
+    tab-size: 4;
+  }
+  pre code { font-family: inherit; }
+
+  /* ---------- run locally ---------- */
+  .run-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .run-grid > * { min-width: 0; }
+  .run-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .run-card h3 { margin: 0; font-size: 1rem; display: flex; align-items: center; gap: 9px; }
+  .stepnum {
+    display: inline-grid;
+    place-items: center;
+    width: 25px; height: 25px;
+    border-radius: 8px;
+    background: rgba(245, 196, 81, 0.12);
+    border: 1px solid rgba(245, 196, 81, 0.35);
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+  }
+  .run-card p { margin: 0; color: var(--muted); font-size: 0.9rem; flex: 1; }
+  .cmd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    background: var(--panel-2);
+    border: 1px solid #172c22;
+    border-radius: 11px;
+    padding: 9px 9px 9px 13px;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: #fde68a;
+  }
+  .cmd code { flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: pre; }
+  .cmd .copy { flex: none; }
+
+  /* ---------- toast + footer ---------- */
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 50;
+    max-width: min(360px, calc(100vw - 40px));
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(94, 234, 212, 0.4);
+    background: #0d2019;
+    color: #d7f8ec;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity .25s ease, transform .25s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  footer {
+    margin-top: 44px;
+    padding: 24px 0 34px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.86rem;
+  }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 920px) {
+    .app { grid-template-columns: 1fr; }
+    .run-grid { grid-template-columns: 1fr; }
+    .form-card, .summary-card { padding: 18px; }
+    .summary-top { gap: 16px; }
+    .donut-wrap { width: 124px; height: 124px; }
+  }
+
+  @media (max-width: 480px) {
+    .wrap { width: calc(100% - 28px); }
+    .eyebrow { letter-spacing: 0.09em; }
+    .navlinks a { padding: 6px 10px; font-size: 0.86rem; }
+    .form-card, .summary-card { padding: 16px 14px; }
+    .pick { grid-template-columns: auto 1fr auto auto; gap: 8px; padding: 9px 10px; }
+    .pick-name { font-size: 0.82rem; }
+    .qty-row { flex-wrap: wrap; }
+    .qty-row .btn { flex: 1 1 100%; }
+    .summary-top { gap: 14px; }
+    .donut-wrap { width: 112px; height: 112px; }
+    .summary-foot .btn { flex: 1 1 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap topbar">
+  <a class="brand" href="#top">
+    <span class="brand-gem" aria-hidden="true"></span>
+    CodeAlpha <small>· Python Task 2</small>
+  </a>
+  <nav class="navlinks" aria-label="Page sections">
+    <a href="#tracker">Tracker</a>
+    <a href="#source">Explore code</a>
+    <a href="#run">Run locally</a>
+    <a href="https://github.com/someshwaran0404-code/CodeAlpha_StockPortfolioTracker" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<main class="wrap" id="top">
+
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">CodeAlpha Python Programming Internship · Task 2</p>
+    <h1 id="hero-title">Stock Portfolio <span>Tracker</span></h1>
+    <p class="lede">
+      Build a portfolio from five stocks, watch each position and the total value update instantly,
+      and export the same itemized CSV report that the Python program writes. Same symbols, same rules,
+      same example prices.
+    </p>
+    <div class="hero-meta">
+      <span class="live-badge"><span class="pulse" aria-hidden="true"></span> Live interactive demo</span>
+      <span class="note-pill"><span aria-hidden="true">⚠</span> Fixed demo prices — not live market data</span>
+    </div>
+  </section>
+
+  <section id="tracker" aria-labelledby="tracker-title">
+    <div class="sec-head">
+      <div>
+        <span class="num">01 · LIVE TRACKER</span>
+        <h2 id="tracker-title">Add holdings, see the value update</h2>
+      </div>
+      <p>Repeated entries of the same stock combine automatically, exactly like <code>add_holding()</code> in Python.</p>
+    </div>
+
+    <div class="app">
+      <!-- ---------- add holding ---------- -->
+      <div class="card form-card">
+        <div>
+          <h3 class="card-title">Add a holding</h3>
+          <p class="card-sub">Pick one of the five fixed-price stocks.</p>
+        </div>
+
+        <div class="market" id="market" role="radiogroup" aria-label="Choose a stock"></div>
+
+        <form id="addForm" novalidate>
+          <label class="field-label" for="qty">Number of shares</label>
+          <div class="qty-row">
+            <div class="qty">
+              <button class="step" type="button" id="qtyMinus" aria-label="Decrease quantity">−</button>
+              <input id="qty" name="qty" type="text" inputmode="numeric" pattern="[0-9]*" value="1" autocomplete="off" maxlength="7" aria-describedby="formMsg">
+              <button class="step" type="button" id="qtyPlus" aria-label="Increase quantity">+</button>
+            </div>
+            <button class="btn" type="submit" id="addBtn">Add to portfolio</button>
+          </div>
+          <p class="form-msg" id="formMsg" role="status" aria-live="polite">Choose a stock and enter a positive whole number of shares.</p>
+        </form>
+
+        <div class="divider"></div>
+
+        <div class="quick">
+          <button class="btn ghost sm" type="button" id="loadSample">Try sample: AAPL ×2, TSLA ×3</button>
+          <button class="btn ghost sm" type="button" id="clearAll">Clear all</button>
+        </div>
+
+        <p class="fineprint">
+          Prices are fixed exercise values: AAPL $180, TSLA $250, MSFT $420, GOOGL $175, AMZN $185.
+          This tracker does not fetch live quotes or give investment advice.
+        </p>
+      </div>
+
+      <!-- ---------- summary ---------- -->
+      <div class="card summary-card">
+        <div class="summary-head">
+          <div>
+            <h3 class="card-title">Portfolio summary</h3>
+            <p class="card-sub">Itemized value, allocation and CSV export.</p>
+          </div>
+          <span class="pill"><span class="dot" aria-hidden="true"></span> Fixed prices · USD</span>
+        </div>
+
+        <div class="summary-top">
+          <div class="donut-wrap" aria-hidden="true">
+            <svg viewBox="0 0 140 140">
+              <circle class="donut-track" cx="70" cy="70" r="52"/>
+              <g id="donutSegs"></g>
+            </svg>
+            <div class="donut-center">
+              <b id="donutCount">0</b>
+              <span id="donutLabel">positions</span>
+            </div>
+          </div>
+          <div class="total-block">
+            <p class="total-label">Total fixed-price value</p>
+            <p class="total-value" id="totalValue"><span class="cur">$</span>0.00</p>
+            <p class="total-meta" id="totalMeta">0 holdings · 0 shares</p>
+          </div>
+        </div>
+
+        <div class="table-scroll" id="tableWrap" hidden>
+          <table aria-describedby="tableCaption">
+            <caption id="tableCaption" hidden>Holdings sorted by stock symbol</caption>
+            <thead>
+              <tr>
+                <th scope="col">Stock</th>
+                <th scope="col">Shares</th>
+                <th scope="col">Price (USD)</th>
+                <th scope="col">Value (USD)</th>
+                <th scope="col">Weight</th>
+                <th scope="col"><span hidden>Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+            <tfoot id="totalRow"></tfoot>
+          </table>
+        </div>
+
+        <div class="empty" id="emptyState">
+          <div class="empty-icon" aria-hidden="true">Σ</div>
+          <b>No holdings entered.</b>
+          <span>Add a stock on the left, or load the sample portfolio to see AAPL ×2 and TSLA ×3 total $1,110.00.</span>
+        </div>
+
+        <div class="summary-foot">
+          <button class="btn gold" type="button" id="exportBtn" disabled>Export CSV report</button>
+          <p class="fineprint">Downloads <code>portfolio_report.csv</code> with the same columns and TOTAL row as <code>portfolio.py</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="source" aria-labelledby="source-title">
+    <div class="sec-head">
+      <div>
+        <span class="num">02 · EXPLORE THE SOURCE</span>
+        <h2 id="source-title">The real project files, on this page</h2>
+      </div>
+      <p>Switch tabs to read the game-free Python logic, its unit tests, sample CSV output and docs.</p>
+    </div>
+
+    <div class="card explorer">
+      <div class="tabs" role="tablist" aria-label="Project files">
+        <button class="tab" role="tab" id="tab-portfolio" aria-controls="panel-portfolio" aria-selected="true" data-tab="portfolio">portfolio.py</button>
+        <button class="tab" role="tab" id="tab-tests" aria-controls="panel-tests" aria-selected="false" data-tab="tests" tabindex="-1">test_portfolio.py</button>
+        <button class="tab" role="tab" id="tab-readme" aria-controls="panel-readme" aria-selected="false" data-tab="readme" tabindex="-1">README.md</button>
+        <button class="tab" role="tab" id="tab-csv" aria-controls="panel-csv" aria-selected="false" data-tab="csv" tabindex="-1">sample_portfolio_report.csv</button>
+        <button class="tab" role="tab" id="tab-bat" aria-controls="panel-bat" aria-selected="false" data-tab="bat" tabindex="-1">run.bat</button>
+      </div>
+
+      <div class="code-meta">
+        <span id="codePath">portfolio.py · Python 3</span>
+        <button class="copy" id="copyCode" type="button">Copy file</button>
+      </div>
+
+      <pre class="code-panel" id="panel-portfolio" role="tabpanel" aria-labelledby="tab-portfolio"><code>"""Calculate the value of a portfolio using fixed demonstration prices."""
+
+import csv
+from pathlib import Path
+
+# Fictional, fixed USD prices for the internship exercise; not live quotes.
+PRICES = {"AAPL": 180, "TSLA": 250, "MSFT": 420, "GOOGL": 175, "AMZN": 185}
+
+
+def add_holding(holdings, symbol, quantity):
+    """Validate an entry and accumulate shares of the same stock."""
+    symbol = symbol.strip().upper()
+    if symbol not in PRICES:
+        raise ValueError("Unknown stock symbol.")
+    if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity &lt;= 0:
+        raise ValueError("Quantity must be a positive whole number.")
+    holdings[symbol] = holdings.get(symbol, 0) + quantity
+
+
+def portfolio_rows(holdings):
+    """Return symbol, quantity, fixed unit price and value for each holding."""
+    return [(symbol, quantity, PRICES[symbol], quantity * PRICES[symbol])
+            for symbol, quantity in sorted(holdings.items())]
+
+
+def total_value(holdings):
+    return sum(row[3] for row in portfolio_rows(holdings))
+
+
+def save_csv(holdings, filename):
+    """Write an itemized CSV report, including the total."""
+    filename = Path(filename)
+    with filename.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Stock", "Quantity", "Price (USD)", "Value (USD)"])
+        writer.writerows(portfolio_rows(holdings))
+        writer.writerow(["TOTAL", "", "", total_value(holdings)])
+    return filename
+
+
+def main():
+    holdings = {}
+    print("=== STOCK PORTFOLIO TRACKER ===")
+    print("Fixed illustrative USD prices only; not current market quotes.\n")
+    for symbol, price in PRICES.items():
+        print(f"{symbol:6} ${price:,.2f}")
+    print("\nEnter stock symbols and quantities, or DONE to finish.")
+
+    while True:
+        symbol = input("\nStock symbol: ").strip().upper()
+        if symbol == "DONE":
+            break
+        if symbol not in PRICES:
+            print("Unknown stock. Choose from the displayed symbols.")
+            continue
+        try:
+            quantity = int(input("Number of shares: "))
+            add_holding(holdings, symbol, quantity)
+            print(f"Added {quantity} share(s) of {symbol}.")
+        except ValueError:
+            print("Enter a positive whole-number quantity.")
+
+    if not holdings:
+        print("No holdings entered.")
+        return
+
+    print("\nPORTFOLIO SUMMARY")
+    print(f"{'Stock':&lt;8}{'Shares':&gt;10}{'Price (USD)':&gt;16}{'Value (USD)':&gt;18}")
+    print("-" * 52)
+    for symbol, quantity, price, value in portfolio_rows(holdings):
+        print(f"{symbol:&lt;8}{quantity:&gt;10}{price:&gt;16,.2f}{value:&gt;18,.2f}")
+    print("-" * 52)
+    print(f"Total fixed-price portfolio value: USD {total_value(holdings):,.2f}")
+
+    if input("Save report as CSV? (y/n): ").strip().lower() in {"y", "yes"}:
+        path = Path("portfolio_report.csv")
+        if path.exists():
+            if input("Report already exists. Overwrite it? (y/n): ").strip().lower() not in {"y", "yes"}:
+                print("Existing report kept unchanged.")
+                return
+        try:
+            save_csv(holdings, path)
+            print(f"Report saved: {path.resolve()}")
+        except OSError as error:
+            print(f"Could not save report: {error}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print("\nTracker closed.")
+</code></pre>
+
+      <pre class="code-panel" id="panel-tests" role="tabpanel" aria-labelledby="tab-tests" hidden><code>import csv
+import tempfile
+import unittest
+from pathlib import Path
+from portfolio import add_holding, portfolio_rows, save_csv, total_value
+
+
+class PortfolioTests(unittest.TestCase):
+    def test_total(self):
+        self.assertEqual(total_value({"AAPL": 2, "TSLA": 3}), 1110)
+
+    def test_duplicate_stock_accumulates(self):
+        holdings = {}
+        add_holding(holdings, " aapl ", 2)
+        add_holding(holdings, "AAPL", 3)
+        self.assertEqual(holdings, {"AAPL": 5})
+
+    def test_invalid_entries(self):
+        for symbol, qty in [("XYZ", 1), ("AAPL", 0), ("AAPL", -1), ("AAPL", 1.2)]:
+            with self.subTest(symbol=symbol, qty=qty):
+                with self.assertRaises(ValueError):
+                    add_holding({}, symbol, qty)
+
+    def test_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = save_csv({"AAPL": 2, "TSLA": 3}, Path(folder) / "report.csv")
+            with report.open(newline="", encoding="utf-8") as file:
+                rows = list(csv.reader(file))
+            self.assertEqual(rows[-1], ["TOTAL", "", "", "1110"])
+            self.assertEqual(len(rows), 4)
+
+    def test_empty(self):
+        self.assertEqual(total_value({}), 0)
+        self.assertEqual(portfolio_rows({}), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+</code></pre>
+
+      <pre class="code-panel" id="panel-readme" role="tabpanel" aria-labelledby="tab-readme" hidden><code># Stock Portfolio Tracker
+
+CodeAlpha Python Programming Internship — Task 2
+
+A console application that computes stock portfolio values using a manually defined dictionary of illustrative stock prices.
+
+## Live demo
+
+Explore the live web version: **https://someshwaran0404-code.github.io/CodeAlpha_StockPortfolioTracker/**
+
+`index.html` is a GitHub Pages–ready interactive dashboard that uses the same five symbols, fixed demo prices, validation rules and CSV format as the Python program.
+
+## Features
+
+- Five stock symbols with fixed demonstration prices in USD.
+- User entry of stock symbols and positive whole-number share quantities.
+- Repeated entries combine automatically.
+- Itemized summary and total portfolio value.
+- Optional export to a CSV file that opens in Excel.
+
+**Prices are fixed examples for this programming exercise, not live market data.** The program does not recommend investments or calculate performance.
+
+## Run locally
+
+Install Python 3.8 or newer. In this folder, run:
+
+```bash
+python portfolio.py
+```
+
+On Windows, you may double-click `run.bat` instead or use `py portfolio.py`.
+
+## Example
+
+| Stock | Shares | Price (USD) | Value (USD) |
+|---|---:|---:|---:|
+| AAPL | 2 | 180 | 360 |
+| TSLA | 3 | 250 | 750 |
+| **Total** | | | **1,110** |
+
+Enter DONE to view the summary. Type y when asked to save the CSV.
+
+## Run tests
+
+```bash
+python -m unittest -v
+```
+
+## Concepts
+
+Dictionaries, arithmetic, loops, conditions, functions, input validation, CSV file handling.
+
+## Project files
+
+- `portfolio.py` — main program.
+- `test_portfolio.py` — automated tests.
+- `index.html` — live interactive web demo (GitHub Pages).
+- `run.bat` — Windows launcher.
+- `sample_portfolio_report.csv` — example output.
+- `DEMO_GUIDE.md` — suggested recording outline.
+</code></pre>
+
+      <pre class="code-panel" id="panel-csv" role="tabpanel" aria-labelledby="tab-csv" hidden><code>Stock,Quantity,Price (USD),Value (USD)
+AAPL,2,180,360
+TSLA,3,250,750
+TOTAL,,,1110
+</code></pre>
+
+      <pre class="code-panel" id="panel-bat" role="tabpanel" aria-labelledby="tab-bat" hidden><code>@echo off
+cd /d "%~dp0"
+where py &gt;nul 2&gt;nul
+if %errorlevel% equ 0 (
+    py "portfolio.py"
+) else (
+    python "portfolio.py"
+)
+pause
+</code></pre>
+    </div>
+  </section>
+
+  <section id="run" aria-labelledby="run-title">
+    <div class="sec-head">
+      <div>
+        <span class="num">03 · RUN IT LOCALLY</span>
+        <h2 id="run-title">Take it to your terminal</h2>
+      </div>
+      <p>Clone the repository and run the original Python program and its automated tests.</p>
+    </div>
+
+    <div class="run-grid">
+      <div class="card run-card">
+        <h3><span class="stepnum">1</span> Run the tracker</h3>
+        <p>Enter symbols and share counts, type DONE, then choose whether to save the CSV report.</p>
+        <div class="cmd">
+          <code>python portfolio.py</code>
+          <button class="copy" type="button" data-copy="python portfolio.py">Copy</button>
+        </div>
+      </div>
+      <div class="card run-card">
+        <h3><span class="stepnum">2</span> Run the tests</h3>
+        <p>Five unit tests cover totals, accumulation, invalid entries, the CSV report and empty input.</p>
+        <div class="cmd">
+          <code>python -m unittest -v</code>
+          <button class="copy" type="button" data-copy="python -m unittest -v">Copy</button>
+        </div>
+      </div>
+      <div class="card run-card">
+        <h3><span class="stepnum">3</span> Clone the repo</h3>
+        <p>Grab your own copy from GitHub, or double-click <code>run.bat</code> on Windows.</p>
+        <div class="cmd">
+          <code>git clone https://github.com/someshwaran0404-code/CodeAlpha_StockPortfolioTracker.git</code>
+          <button class="copy" type="button" data-copy="git clone https://github.com/someshwaran0404-code/CodeAlpha_StockPortfolioTracker.git">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>CodeAlpha Python Programming Internship · Task 2 · Stock Portfolio Tracker</span>
+    <div class="foot-links">
+      <a href="https://github.com/someshwaran0404-code/CodeAlpha_StockPortfolioTracker" target="_blank" rel="noopener">Repository ↗</a>
+      <a href="https://github.com/someshwaran0404-code" target="_blank" rel="noopener">GitHub profile ↗</a>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Same fixed data as portfolio.py
+  var PRICES = { AAPL: 180, TSLA: 250, MSFT: 420, GOOGL: 175, AMZN: 185 };
+  var STOCKS = [
+    { symbol: "AAPL", name: "Apple", price: 180, color: "#5eead4" },
+    { symbol: "TSLA", name: "Tesla", price: 250, color: "#f5c451" },
+    { symbol: "MSFT", name: "Microsoft", price: 420, color: "#7dd3fc" },
+    { symbol: "GOOGL", name: "Alphabet", price: 175, color: "#c4b5fd" },
+    { symbol: "AMZN", name: "Amazon", price: 185, color: "#fb9bc0" }
+  ];
+  var STORAGE_KEY = "codealpha-portfolio-holdings-v1";
+  var MAX_QTY = 1000000;
+  var DONUT_R = 52;
+  var DONUT_C = 2 * Math.PI * DONUT_R;
+  var CODE_LABELS = {
+    portfolio: "portfolio.py · Python 3",
+    tests: "test_portfolio.py · unittest",
+    readme: "README.md · Markdown",
+    csv: "sample_portfolio_report.csv · example output",
+    bat: "run.bat · Windows launcher"
+  };
+
+  var marketEl = document.getElementById("market");
+  var formEl = document.getElementById("addForm");
+  var qtyInput = document.getElementById("qty");
+  var formMsg = document.getElementById("formMsg");
+  var rowsEl = document.getElementById("rows");
+  var totalRowEl = document.getElementById("totalRow");
+  var tableWrap = document.getElementById("tableWrap");
+  var emptyState = document.getElementById("emptyState");
+  var totalValueEl = document.getElementById("totalValue");
+  var totalMetaEl = document.getElementById("totalMeta");
+  var donutSegs = document.getElementById("donutSegs");
+  var donutCount = document.getElementById("donutCount");
+  var donutLabel = document.getElementById("donutLabel");
+  var exportBtn = document.getElementById("exportBtn");
+  var loadSampleBtn = document.getElementById("loadSample");
+  var clearAllBtn = document.getElementById("clearAll");
+  var toastEl = document.getElementById("toast");
+
+  var usd = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var pickButtons = {};
+  var selected = "AAPL";
+  var holdings = loadHoldings();
+  var toastTimer = 0;
+
+  // ---------- helpers (mirror portfolio.py) ----------
+  function fmt2(n) { return usd.format(n); }
+
+  function sortedSymbols(h) {
+    return Object.keys(h).sort();
+  }
+
+  function portfolioRows(h) {
+    return sortedSymbols(h).map(function (symbol) {
+      var quantity = h[symbol];
+      var price = PRICES[symbol];
+      return { symbol: symbol, quantity: quantity, price: price, value: quantity * price };
+    });
+  }
+
+  function totalValue(h) {
+    return portfolioRows(h).reduce(function (sum, row) { return sum + row.value; }, 0);
+  }
+
+  function addHolding(h, symbol, quantity) {
+    symbol = String(symbol).trim().toUpperCase();
+    if (!Object.prototype.hasOwnProperty.call(PRICES, symbol)) {
+      throw new Error("Unknown stock symbol.");
+    }
+    if (!Number.isInteger(quantity) || quantity <= 0) {
+      throw new Error("Quantity must be a positive whole number.");
+    }
+    h[symbol] = (h[symbol] || 0) + quantity;
+  }
+
+  function csvText(h) {
+    var lines = [["Stock", "Quantity", "Price (USD)", "Value (USD)"]];
+    portfolioRows(h).forEach(function (row) {
+      lines.push([row.symbol, row.quantity, row.price, row.value]);
+    });
+    lines.push(["TOTAL", "", "", totalValue(h)]);
+    return lines.map(function (line) { return line.join(","); }).join("\r\n") + "\r\n";
+  }
+
+  // ---------- persistence ----------
+  function loadHoldings() {
+    var h = {};
+    try {
+      var raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (raw && typeof raw === "object") {
+        Object.keys(PRICES).forEach(function (symbol) {
+          var q = raw[symbol];
+          if (Number.isInteger(q) && q > 0) h[symbol] = q;
+        });
+      }
+    } catch (e) { /* storage unavailable */ }
+    return h;
+  }
+
+  function saveHoldings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(holdings)); } catch (e) { /* ignore */ }
+  }
+
+  // ---------- UI helpers ----------
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+  }
+
+  function setFormMsg(message, tone) {
+    formMsg.textContent = message;
+    formMsg.className = "form-msg" + (tone ? " " + tone : "");
+    if (tone === "err") {
+      void formMsg.offsetWidth;
+      formMsg.classList.add("shake");
+    }
+  }
+
+  function stockColor(symbol) {
+    for (var i = 0; i < STOCKS.length; i++) {
+      if (STOCKS[i].symbol === symbol) return STOCKS[i].color;
+    }
+    return "#5eead4";
+  }
+
+  // ---------- stock picker ----------
+  STOCKS.forEach(function (stock) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "pick";
+    b.setAttribute("role", "radio");
+    b.setAttribute("aria-checked", stock.symbol === selected ? "true" : "false");
+    b.setAttribute("data-symbol", stock.symbol);
+    b.setAttribute("aria-label", stock.symbol + " " + stock.name + ", $" + fmt2(stock.price) + " per share");
+
+    var tick = document.createElement("span");
+    tick.className = "tick";
+    tick.textContent = stock.symbol;
+    tick.style.color = stock.color;
+    tick.style.background = stock.color + "1f";
+    tick.style.border = "1px solid " + stock.color + "55";
+
+    var name = document.createElement("span");
+    name.className = "pick-name";
+    name.textContent = stock.name;
+
+    var price = document.createElement("span");
+    price.className = "pick-price";
+    price.textContent = "$" + fmt2(stock.price);
+
+    var radio = document.createElement("span");
+    radio.className = "radio";
+    radio.setAttribute("aria-hidden", "true");
+
+    b.appendChild(tick);
+    b.appendChild(name);
+    b.appendChild(price);
+    b.appendChild(radio);
+    b.addEventListener("click", function () { selectStock(stock.symbol); });
+    pickButtons[stock.symbol] = b;
+    marketEl.appendChild(b);
+  });
+
+  function selectStock(symbol) {
+    selected = symbol;
+    Object.keys(pickButtons).forEach(function (sym) {
+      pickButtons[sym].setAttribute("aria-checked", sym === selected ? "true" : "false");
+    });
+  }
+
+  // ---------- quantity steppers ----------
+  function readQty() {
+    return parseInt(qtyInput.value, 10);
+  }
+  document.getElementById("qtyMinus").addEventListener("click", function () {
+    var q = readQty();
+    qtyInput.value = String(isNaN(q) || q <= 1 ? 1 : Math.min(q - 1, MAX_QTY));
+    qtyInput.focus();
+  });
+  document.getElementById("qtyPlus").addEventListener("click", function () {
+    var q = readQty();
+    qtyInput.value = String(isNaN(q) || q < 1 ? 1 : Math.min(q + 1, MAX_QTY));
+    qtyInput.focus();
+  });
+  qtyInput.addEventListener("focus", function () { qtyInput.select(); });
+
+  // ---------- add holding ----------
+  formEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var raw = qtyInput.value.trim();
+    if (!/^[0-9]+$/.test(raw)) {
+      setFormMsg("Enter a positive whole-number quantity.", "err");
+      return;
+    }
+    var quantity = Number(raw);
+    if (!(quantity > 0)) {
+      setFormMsg("Enter a positive whole-number quantity.", "err");
+      return;
+    }
+    if (quantity > MAX_QTY) {
+      setFormMsg("Enter a quantity up to 1,000,000 for this demo.", "err");
+      return;
+    }
+    try {
+      var before = holdings[selected] || 0;
+      addHolding(holdings, selected, quantity);
+      var combined = before > 0;
+      saveHoldings();
+      render();
+      setFormMsg(
+        "Added " + quantity + " share(s) of " + selected + "." +
+          (combined ? " Now holding " + holdings[selected] + " shares." : ""),
+        "ok"
+      );
+      qtyInput.value = "1";
+    } catch (err) {
+      setFormMsg(err.message, "err");
+    }
+  });
+
+  loadSampleBtn.addEventListener("click", function () {
+    holdings = { AAPL: 2, TSLA: 3 };
+    saveHoldings();
+    selectStock("AAPL");
+    render();
+    setFormMsg("Sample loaded: AAPL × 2 and TSLA × 3.", "info");
+    showToast("Sample portfolio loaded — total $1,110.00");
+  });
+
+  clearAllBtn.addEventListener("click", function () {
+    if (!Object.keys(holdings).length) {
+      setFormMsg("No holdings entered.", "info");
+      return;
+    }
+    holdings = {};
+    saveHoldings();
+    render();
+    setFormMsg("Portfolio cleared.", "info");
+    showToast("All holdings removed");
+  });
+
+  // ---------- render ----------
+  function render() {
+    var rows = portfolioRows(holdings);
+    var total = rows.reduce(function (sum, row) { return sum + row.value; }, 0);
+    var totalShares = rows.reduce(function (sum, row) { return sum + row.quantity; }, 0);
+    var empty = rows.length === 0;
+
+    // headline total
+    totalValueEl.innerHTML = "";
+    var cur = document.createElement("span");
+    cur.className = "cur";
+    cur.textContent = "$";
+    totalValueEl.appendChild(cur);
+    totalValueEl.appendChild(document.createTextNode(fmt2(total)));
+
+    totalMetaEl.textContent = rows.length + (rows.length === 1 ? " holding" : " holdings") +
+      " · " + totalShares + (totalShares === 1 ? " share" : " shares");
+    donutCount.textContent = rows.length;
+    donutLabel.textContent = rows.length === 1 ? "position" : "positions";
+
+    // donut
+    donutSegs.innerHTML = "";
+    var offset = 0;
+    rows.forEach(function (row) {
+      var frac = total > 0 ? row.value / total : 0;
+      var len = frac * DONUT_C;
+      var seg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      seg.setAttribute("class", "donut-seg");
+      seg.setAttribute("cx", "70");
+      seg.setAttribute("cy", "70");
+      seg.setAttribute("r", String(DONUT_R));
+      seg.setAttribute("stroke", stockColor(row.symbol));
+      seg.setAttribute("stroke-dasharray", len + " " + (DONUT_C - len));
+      seg.setAttribute("stroke-dashoffset", String(-offset));
+      seg.setAttribute("transform", "rotate(-90 70 70)");
+      donutSegs.appendChild(seg);
+      offset += len;
+    });
+
+    // table vs empty state
+    tableWrap.hidden = empty;
+    emptyState.hidden = !empty;
+    exportBtn.disabled = empty;
+
+    rowsEl.innerHTML = "";
+    totalRowEl.innerHTML = "";
+    if (empty) return;
+
+    rows.forEach(function (row) {
+      var tr = document.createElement("tr");
+
+      var tdSym = document.createElement("td");
+      var sym = document.createElement("span");
+      sym.className = "sym";
+      var dot = document.createElement("i");
+      dot.style.background = stockColor(row.symbol);
+      sym.appendChild(dot);
+      sym.appendChild(document.createTextNode(row.symbol));
+      tdSym.appendChild(sym);
+      tr.appendChild(tdSym);
+
+      var tdQty = document.createElement("td");
+      tdQty.className = "qty-cell";
+      tdQty.textContent = String(row.quantity);
+      tr.appendChild(tdQty);
+
+      var tdPrice = document.createElement("td");
+      tdPrice.textContent = fmt2(row.price);
+      tr.appendChild(tdPrice);
+
+      var tdVal = document.createElement("td");
+      tdVal.className = "val-cell";
+      tdVal.textContent = fmt2(row.value);
+      tr.appendChild(tdVal);
+
+      var pct = total > 0 ? (row.value / total) * 100 : 0;
+      var tdWeight = document.createElement("td");
+      var weight = document.createElement("span");
+      weight.className = "weight";
+      var wbar = document.createElement("span");
+      wbar.className = "wbar";
+      var wfill = document.createElement("b");
+      wfill.style.width = Math.max(2, Math.round(pct)) + "%";
+      wfill.style.background = stockColor(row.symbol);
+      wbar.appendChild(wfill);
+      var wtxt = document.createElement("span");
+      wtxt.textContent = pct.toFixed(1) + "%";
+      weight.appendChild(wbar);
+      weight.appendChild(wtxt);
+      tdWeight.appendChild(weight);
+      tr.appendChild(tdWeight);
+
+      var tdAct = document.createElement("td");
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "row-del";
+      del.textContent = "×";
+      del.setAttribute("aria-label", "Remove " + row.symbol);
+      del.title = "Remove " + row.symbol;
+      del.addEventListener("click", function () {
+        delete holdings[row.symbol];
+        saveHoldings();
+        render();
+        setFormMsg("Removed " + row.symbol + " from your portfolio.", "info");
+        showToast("Removed " + row.symbol);
+      });
+      tdAct.appendChild(del);
+      tr.appendChild(tdAct);
+
+      rowsEl.appendChild(tr);
+    });
+
+    // footer total row (matches the TOTAL line in the CSV)
+    var foot = document.createElement("tr");
+    var cells = [
+      { text: "Total", cls: "" },
+      { text: String(totalShares), cls: "" },
+      { text: "", cls: "" },
+      { text: fmt2(total), cls: "val-cell" },
+      { text: "100.0%", cls: "" },
+      { text: "", cls: "" }
+    ];
+    cells.forEach(function (c, idx) {
+      var td = document.createElement("td");
+      td.textContent = c.text;
+      if (c.cls) td.className = c.cls;
+      if (idx === 4) td.style.color = "var(--muted)";
+      foot.appendChild(td);
+    });
+    totalRowEl.appendChild(foot);
+  }
+
+  // ---------- CSV export ----------
+  exportBtn.addEventListener("click", function () {
+    if (!Object.keys(holdings).length) {
+      showToast("No holdings entered.");
+      return;
+    }
+    var csv = csvText(holdings);
+    try {
+      var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "portfolio_report.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      showToast("Report saved: portfolio_report.csv");
+    } catch (err) {
+      showToast("Could not save report.");
+    }
+  });
+
+  // ---------- source explorer ----------
+  var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  var panels = Array.prototype.slice.call(document.querySelectorAll(".code-panel"));
+  var codePath = document.getElementById("codePath");
+  var copyCodeBtn = document.getElementById("copyCode");
+
+  function selectTab(name) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-tab") === name;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach(function (p) { p.hidden = p.id !== "panel-" + name; });
+    codePath.textContent = CODE_LABELS[name] || "";
+  }
+
+  tabs.forEach(function (t, idx) {
+    t.addEventListener("click", function () { selectTab(t.getAttribute("data-tab")); });
+    t.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      var next = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].focus();
+      selectTab(tabs[next].getAttribute("data-tab"));
+    });
+  });
+
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    ta.remove();
+  }
+
+  function copyText(text, btn, idleLabel, toastMessage) {
+    function done() {
+      btn.textContent = "Copied!";
+      if (toastMessage) showToast(toastMessage);
+      setTimeout(function () { btn.textContent = idleLabel; }, 1400);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else {
+      fallbackCopy(text);
+      done();
+    }
+  }
+
+  copyCodeBtn.addEventListener("click", function () {
+    var visible = panels.filter(function (p) { return !p.hidden; })[0];
+    if (visible) copyText(visible.textContent, copyCodeBtn, "Copy file", "File copied to clipboard");
+  });
+
+  Array.prototype.slice.call(document.querySelectorAll(".copy[data-copy]")).forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      copyText(btn.getAttribute("data-copy"), btn, "Copy", "Command copied to clipboard");
+    });
+  });
+
+  // ---------- boot ----------
+  render();
+})();
+</script>
+</body>
+</html>
